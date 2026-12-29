@@ -400,9 +400,9 @@ struct SessionDetailPage {
 
   // ---------------- 发送 ----------------
 
-  /** 是否可发送：有文字或有附件，且不在发送中 */
+  /** 是否可发送：有文字或有附件，且未在发送或读取附件 */
   private canSend(): boolean {
-    return !this.sending && (this.inputText.trim().length > 0 || this.pendingFiles.length > 0);
+    return !this.sending && !this.pickingFile && (this.inputText.trim().length > 0 || this.pendingFiles.length > 0);
   }
 
   private async send(): Promise<void> {
