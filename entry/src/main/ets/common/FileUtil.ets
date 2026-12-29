@@ -116,13 +116,13 @@ export class FileUtil {
     fallbackMime: string = ''): Promise<PickedFile | null> {
     let file: fileIo.File | undefined = undefined;
     try {
-      file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
-      const stat: fileIo.Stat = fileIo.statSync(file.fd);
+      file = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+      const stat: fileIo.Stat = await fileIo.stat(file.fd);
       if (stat.size > FileUtil.MAX_SIZE) {
         throw new Error('文件超过 ' + Math.floor(FileUtil.MAX_SIZE / 1024 / 1024) + 'MB');
       }
       const buffer: ArrayBuffer = new ArrayBuffer(stat.size);
-      fileIo.readSync(file.fd, buffer);
+      await fileIo.read(file.fd, buffer);
       const name: string = FileUtil.nameOf(uri, fallbackName);
       const mime: string = FileUtil.mimeOf(name, fallbackMime);
       const helper: util.Base64Helper = new util.Base64Helper();
@@ -132,14 +132,14 @@ export class FileUtil {
       pf.size = stat.size;
       pf.uri = uri;
       pf.isImage = mime.indexOf('image/') === 0;
-      pf.data = helper.encodeToStringSync(new Uint8Array(buffer));
+      pf.data = await helper.encodeToString(new Uint8Array(buffer));
       return pf;
     } catch {
       return null;
     } finally {
       if (file !== undefined) {
         try {
-          fileIo.closeSync(file);
+          await fileIo.close(file);
         } catch {
           // 忽略关闭异常
         }

@@ -48,6 +48,7 @@ struct QrScanPage {
   private detected: boolean = false;
   private busy: boolean = false;
   private previewRatio: number = 0.75;
+  private decodeId: number = 0;
   private frames: number = 0;
   private failCount: number = 0;
 
@@ -66,6 +67,7 @@ struct QrScanPage {
   }
 
   aboutToDisappear(): void {
+    this.decodeId += 1;
     this.stopCamera();
   }
 
@@ -335,18 +337,31 @@ struct QrScanPage {
   }
 
   /** 读取图片字节并送去解码 */
-  private decodeUri(uri: string): void {
+  private async decodeUri(uri: string): Promise<void> {
+    this.decodeId += 1;
+    const id: number = this.decodeId;
     try {
-      const file: fileIo.File = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
-      const stat: fileIo.Stat = fileIo.statSync(file.fd);
-      const buffer: ArrayBuffer = new ArrayBuffer(stat.size);
-      fileIo.readSync(file.fd, buffer);
-      fileIo.closeSync(file.fd);
+      const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+      let buffer: ArrayBuffer;
+      try {
+        const stat: fileIo.Stat = await fileIo.stat(file.fd);
+        buffer = new ArrayBuffer(stat.size);
+        await fileIo.read(file.fd, buffer);
+      } finally {
+        await fileIo.close(file);
+      }
+      if (id !== this.decodeId || this.detected) {
+        return;
+      }
       const helper: util.Base64Helper = new util.Base64Helper();
-      const b64: string = helper.encodeToStringSync(new Uint8Array(buffer));
-      this.controller.runJavaScript('qrDecodeBase64(' + JSON.stringify(b64) + ')');
+      const b64: string = await helper.encodeToString(new Uint8Array(buffer));
+      if (id === this.decodeId && !this.detected) {
+        await this.controller.runJavaScript('qrDecodeBase64(' + JSON.stringify(b64) + ')');
+      }
     } catch (e) {
-      this.hint = '读取图片失败，请改用「文件选择」';
+      if (id === this.decodeId && !this.detected) {
+        this.hint = '读取图片失败，请改用「文件选择」';
+      }
     }
   }
 
